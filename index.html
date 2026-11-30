@@ -896,6 +896,25 @@
             } catch (e) {
                 console.warn('Primary results unavailable:', e);
             }
+            try {
+                // General election results (general-results.json); used when the sheet has no 2026 General Result
+                const res = await fetch('general-results.json');
+                if (!res.ok) return;
+                const entries = Object.entries(await res.json());
+                const norm = s => (s || '').toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+                directoryData.forEach(c => {
+                    const first = norm(c['First Name']).split(' ')[0];
+                    const last = norm(c['Last Name']).split(' ').pop();
+                    if (!first || !last || !isCandidate(c)) return;
+                    const hit = entries.find(([key]) => {
+                        const parts = key.split(' ');
+                        return parts[0] === first && parts[parts.length - 1] === last;
+                    });
+                    if (hit) c._general = hit[1];
+                });
+            } catch (e) {
+                console.warn('General results unavailable:', e);
+            }
         }
 
         // Fetch data from Google Sheets
@@ -1037,7 +1056,7 @@
         // Display wording for outcomes (data values stay 'Won'/'Lost')
         const outcomeLabel = v => v === 'Lost' ? 'Did not win' : v;
         function resultOutcome(c) {
-            const r = (c['2026 General Result'] || '').toLowerCase();
+            const r = (c['2026 General Result'] || (c._general ? (c._general.won ? 'won' : 'lost') : '')).toLowerCase();
             if (r.startsWith('won')) return 'Won';
             if (r.startsWith('lost')) return 'Lost';
             return '';
